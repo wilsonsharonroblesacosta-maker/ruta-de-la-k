@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Ruta de la k · Pantalla principal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* Layout: pantalla de videobeam — franja superior con PIN, estado en vivo y marcador; debajo, el escenario (sala, mapa, reto, reto final, podio). Un solo tema claro, elegido para proyectar. */
+:root{
+  --foam:#EAF4F2; --paper:#FFFFFF; --ink:#12303A; --ink-soft:#4A6670; --line:#C6DCD8;
+  --sea:#0B7C86; --sea-deep:#06414B; --sea-map:#A3DAD6; --land:#F4E4C1; --land-dark:#E3C98D;
+  --wall:#A8732A; --bougain:#C8246C; --ochre:#E5A21B;
+  --good:#1D8A4C; --bad:#C4392B; --good-soft:#DDF2E5;
+  --oA:#D64545; --oB:#2F6FD6; --oC:#D99A00; --oD:#2E9E5B;   /* colores de las opciones, iguales en los computadores de los equipos */
+  --font-display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'Lexend','Segoe UI',system-ui,sans-serif;
+  color-scheme: light;
+}
+[hidden]{display:none!important}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--foam);color:var(--ink);font-family:var(--font-body);font-size:clamp(15px,1.12vw,23px);line-height:1.4}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,.pin:focus-visible{outline:3px solid var(--bougain);outline-offset:2px}
+h1,h2,h3{font-family:var(--font-display);margin:0;text-wrap:balance;line-height:1.08}
+.num{font-variant-numeric:tabular-nums}
+
+.app{display:grid;grid-template-rows:auto 1fr;height:100%;min-height:0}
+.bar{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;background:var(--sea-deep);color:#fff;
+  padding-block:.55rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{font-family:var(--font-display);font-weight:800;font-size:1.25em;letter-spacing:-.01em;display:flex;align-items:baseline;gap:.35em;white-space:nowrap}
+.brand i{font-style:italic;color:var(--ochre);font-size:1.25em}
+.pinchip{border:0;border-radius:.6em;background:var(--paper);color:var(--sea-deep);font-family:var(--font-display);font-weight:800;padding:.2em .7em;font-size:1em}
+.live{font-size:.8em;font-weight:700;display:flex;align-items:center;gap:.35em;white-space:nowrap}
+.live::before{content:"";width:.7em;height:.7em;border-radius:50%;background:#8AA3A8}
+.live.on::before{background:#3DDC84;box-shadow:0 0 0 3px rgba(61,220,132,.3)}
+.scores{display:flex;gap:.5rem;flex-wrap:wrap;flex:1;justify-content:center;min-width:0}
+.score{display:flex;align-items:center;gap:.5em;background:rgba(255,255,255,.1);border-radius:999px;padding:.25em .8em .25em .35em;position:relative}
+.score .dot{width:1.3em;height:1.3em;border-radius:50%;background:var(--c);border:2px solid #fff;position:relative}
+.score .dot.on::after{content:"";position:absolute;right:-.25em;bottom:-.25em;width:.55em;height:.55em;border-radius:50%;background:#3DDC84;border:2px solid var(--sea-deep)}
+.score b{font-family:var(--font-display);font-size:1.15em}
+.score .float{position:absolute;right:-.3em;top:-1.1em;font-weight:700;color:var(--ochre);font-family:var(--font-display);animation:floatUp 1.6s ease-out forwards;pointer-events:none}
+@keyframes floatUp{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-1.4em)}}
+.tools{display:flex;gap:.35rem;flex-wrap:wrap}
+.tbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:.55em;padding:.35em .7em;font-size:.85em}
+.tbtn:hover{background:rgba(255,255,255,.24)}
+
+.stage{min-height:0;overflow:auto;padding-block:1rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.btn{border:0;border-radius:.7em;padding:.65em 1.2em;font-weight:700;background:var(--sea);color:#fff;font-size:1em;display:inline-flex;align-items:center;gap:.4em}
+.btn:hover{filter:brightness(1.08)}
+.btn.alt{background:var(--paper);color:var(--sea-deep);box-shadow:inset 0 0 0 2px var(--sea)}
+.btn.hot{background:var(--bougain)}
+.btn.gold{background:var(--ochre);color:var(--ink)}
+.btn.big{font-size:1.2em;padding:.8em 1.6em}
+.btn.pulse{animation:btnPulse 1.4s ease-in-out infinite}
+@keyframes btnPulse{50%{box-shadow:0 0 0 8px rgba(200,36,108,.25)}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* Portada */
+.start{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:2rem;align-items:center;max-width:1400px;margin:0 auto;min-height:100%}
+.eyebrow{text-transform:uppercase;letter-spacing:.12em;font-size:.78em;font-weight:700;color:var(--bougain)}
+.start h1{font-size:clamp(2.6rem,6.2vw,6.4rem);font-weight:800;letter-spacing:-.03em;color:var(--sea-deep);margin:.15em 0 .2em}
+.start h1 i{color:var(--bougain);font-style:italic}
+.lede{font-size:1.12em;max-width:38em}
+.start-actions{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.2rem}
+.facade{width:100%;max-width:520px;justify-self:center}
+.facade svg{width:100%;height:auto;display:block}
+
+/* Sala */
+.lobby{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.4rem;max-width:1400px;margin:0 auto;align-items:start}
+.joincard{background:var(--sea-deep);color:#fff;border-radius:1.2rem;padding:1.4rem 1.6rem;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.2rem;align-items:center}
+.joincard .url{font-family:var(--font-display);font-weight:700;font-size:clamp(1.2rem,2.2vw,2.2rem);overflow-wrap:anywhere}
+.joincard .pinbig{font-family:var(--font-display);font-weight:800;font-size:clamp(3.5rem,8vw,7.5rem);letter-spacing:.08em;line-height:1;color:var(--ochre)}
+.qr{background:#fff;padding:.6rem;border-radius:.8rem;width:max-content;max-width:100%}
+.qr img,.qr canvas{display:block;width:180px;height:180px}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.slot{background:var(--paper);border-radius:1rem;padding:.9rem 1rem;box-shadow:inset 0 6px 0 var(--c);display:grid;gap:.4rem;min-width:0}
+.slot .nm{font-family:var(--font-display);font-weight:800;font-size:1.4em;overflow-wrap:anywhere}
+.slot .st{font-weight:700;font-size:.9em;color:var(--ink-soft)}
+.slot .st.on{color:var(--good)}
+.slot.joined{animation:joinPop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes joinPop{from{transform:scale(.9)}to{transform:scale(1)}}
+.mini{border:0;background:var(--foam);border-radius:.5em;padding:.2em .6em;font-size:.8em;font-weight:700;color:var(--ink-soft);justify-self:start}
+
+/* Mapa */
+.mapwrap{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.2rem;max-width:1500px;margin:0 auto;align-items:start}
+.map{width:100%;height:auto;display:block;border-radius:1rem;box-shadow:0 0 0 3px var(--sea-deep)}
+.m-sea{fill:var(--sea-map)} .wave{fill:none;stroke:#fff;stroke-opacity:.35;stroke-width:1.5}
+.m-land{fill:var(--land)} .m-hill{fill:var(--land-dark)}
+.m-city{fill:#F7EBD0;stroke:var(--wall);stroke-width:7;stroke-linejoin:round} .m-bastion{fill:var(--wall)}
+.m-label{fill:var(--sea-deep);font-family:var(--font-display);font-style:italic;font-size:26px;opacity:.7}
+.m-small{fill:var(--ink-soft);font-family:var(--font-body);font-size:15px;font-style:italic}
+.route{fill:none;stroke:var(--bougain);stroke-width:4;stroke-dasharray:2 12;stroke-linecap:round}
+.pin{cursor:pointer}
+.pin circle.base{fill:var(--paper);stroke:var(--sea-deep);stroke-width:4}
+.pin.done circle.base{fill:var(--good);stroke:#fff}
+.pin.next circle.base{fill:var(--ochre)}
+.pin text.n{font-family:var(--font-display);font-weight:800;font-size:24px;fill:var(--sea-deep);text-anchor:middle;dominant-baseline:central}
+.pin.done text.n{fill:#fff}
+.pin .tag{fill:var(--sea-deep)} .pin .tagtxt{fill:#fff;font-size:15px;font-weight:700;text-anchor:middle;font-family:var(--font-body)}
+.pin .ring{fill:none;stroke:var(--ochre);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:pulse 1.6s ease-out infinite}
+.pin:hover circle.base{stroke:var(--bougain)}
+@keyframes pulse{from{transform:scale(1);opacity:1}to{transform:scale(1.9);opacity:0}}
+.side{display:grid;gap:1rem;min-width:0}
+.card{background:var(--paper);border-radius:1rem;padding:1rem 1.2rem;box-shadow:0 1px 0 var(--line)}
+.card h3{font-size:1.2em;margin-bottom:.4em;color:var(--sea-deep)}
+.stamps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.stamp{aspect-ratio:1;width:100%;max-width:5.6em;justify-self:center;border-radius:50%;display:grid;place-items:center;text-align:center;font-size:.7em;font-weight:700;line-height:1.1;padding:.4em;border:3px dashed var(--line);color:var(--ink-soft)}
+.stamp.on{border:3px solid var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--paper));transform:rotate(-8deg)}
+.stamp.on.pop{animation:stampIn .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes stampIn{from{transform:scale(2.2) rotate(-25deg);opacity:0}to{transform:scale(1) rotate(-8deg);opacity:1}}
+.legend li{margin:.25em 0}
+.chip{display:inline-flex;align-items:center;gap:.35em;border-radius:999px;padding:.15em .7em;font-size:.82em;font-weight:700;color:#fff;background:var(--c);white-space:nowrap}
+
+/* Reto */
+.ch{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:.9rem;max-width:1500px;margin:0 auto;height:100%;min-height:0}
+.ch-head{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.ch-head .where{color:var(--ink-soft);font-weight:700;font-size:.9em}
+.ch-head h2{font-size:clamp(1.5rem,2.5vw,2.6rem);color:var(--sea-deep);flex:1;min-width:10em}
+.timer{display:flex;align-items:center;gap:.5em}
+.clock{--p:100;width:3.4em;height:3.4em;border-radius:50%;display:grid;place-items:center;font-family:var(--font-display);font-weight:800;font-size:1.05em;background:conic-gradient(var(--sea) calc(var(--p)*1%), var(--line) 0)}
+.clock span{background:var(--foam);width:76%;height:76%;border-radius:50%;display:grid;place-items:center}
+.clock.low{background:conic-gradient(var(--bad) calc(var(--p)*1%), var(--line) 0)}
+.clock.low span{color:var(--bad)}
+.counter{display:grid;place-items:center;text-align:center;line-height:1}
+.counter b{font-family:var(--font-display);font-size:2em}
+.counter span{font-size:.72em;font-weight:700;color:var(--ink-soft)}
+.ch-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1rem;min-height:0}
+.panel{background:var(--paper);border-radius:1rem;padding:1.1rem 1.3rem;min-width:0;overflow:auto}
+.story{font-size:1.02em;margin:0 0 .9em}
+.tabs{display:flex;gap:.4rem;margin-bottom:.8rem}
+.tabs button{border:0;background:var(--foam);border-radius:.6em;padding:.35em .9em;font-weight:700;color:var(--ink-soft)}
+.tabs button[aria-pressed="true"]{background:var(--sea-deep);color:#fff}
+.qtext{font-family:var(--font-display);font-weight:700;font-size:clamp(1.2rem,1.9vw,2rem);margin:0 0 .7em;text-wrap:balance}
+.opts{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.opt{display:flex;gap:.8em;align-items:center;border-radius:.8em;padding:.55em .8em;font-size:1.06em;background:var(--foam);box-shadow:inset 0 0 0 2px var(--line);flex-wrap:wrap}
+.opt>span:nth-child(2){flex:1;min-width:8em}
+.opt .L{flex:none;width:2em;height:2em;border-radius:.5em;display:grid;place-items:center;font-family:var(--font-display);font-weight:800;background:var(--oc);color:#fff;font-size:1.1em}
+.opt.ok{background:var(--good-soft);box-shadow:inset 0 0 0 3px var(--good)}
+.opt.dim{opacity:.5}
+.opt-graphs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}
+.opt-graphs .opt{flex-direction:column;align-items:stretch;padding:.45em;position:relative;gap:.3em}
+.opt-graphs .opt .L{position:absolute;right:.4em;top:.4em}
+.votes{display:flex;gap:.3em;flex-wrap:wrap;align-items:center}
+.vote{border-radius:999px;padding:.05em .55em;font-size:.72em;font-weight:700;color:#fff;background:var(--c);animation:joinPop .4s cubic-bezier(.2,1.6,.4,1)}
+.vcount{font-family:var(--font-display);font-weight:800;font-size:.95em;color:var(--ink-soft)}
+
+.answers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.6rem}
+.team{background:var(--paper);border-radius:.9rem;padding:.5rem .7rem;box-shadow:inset 0 5px 0 var(--c);display:grid;gap:.35rem;min-width:0;align-content:start}
+.team .tn{display:flex;justify-content:space-between;align-items:baseline;gap:.5em;font-weight:700;padding-top:.2em}
+.team .tn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team .stat{font-weight:700;font-size:.9em;color:var(--ink-soft);display:flex;justify-content:space-between;align-items:center;gap:.4em;flex-wrap:wrap}
+.team .stat.done{color:var(--good)}
+.letters{display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem}
+.letters button{border:0;border-radius:.5em;padding:.35em 0;font-family:var(--font-display);font-weight:800;font-size:1.05em;background:var(--foam);color:var(--ink)}
+.letters button[aria-pressed="true"]{background:var(--c);color:#fff}
+.team .res{font-weight:700;font-size:.9em;display:flex;align-items:center;justify-content:space-between;gap:.4em;flex-wrap:wrap}
+.team .res.ok{color:var(--good)}.team .res.no{color:var(--bad)}
+.bonus{border:0;border-radius:.5em;padding:.2em .6em;font-size:.82em;font-weight:700;background:var(--foam);color:var(--ink-soft)}
+.bonus[aria-pressed="true"]{background:var(--ochre);color:var(--ink)}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:flex-end}
+.actions .hint{margin-right:auto;color:var(--ink-soft);font-size:.88em}
+
+.ptable{border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;font-size:1.05em;margin:.2em 0}
+.ptable th{background:#FBD9A8;text-align:left;padding:.35em .8em;font-weight:700;white-space:nowrap}
+.ptable tr:first-child th{border-top-left-radius:.6em;background:#FCE6C4}
+.ptable tr:last-child th{border-bottom-left-radius:.6em}
+.ptable td{padding:.35em .9em;text-align:center;border:1px solid var(--line);border-left:0;background:var(--paper);min-width:2.6em}
+.ptable tr:first-child td{border-bottom:0}
+.ptable td.miss{background:#FFF4DA;color:var(--bougain);font-weight:800}
+.tscroll{overflow-x:auto;max-width:100%}
+.two-tables{display:grid;gap:.9rem}
+.two-tables figure{margin:0}
+.two-tables figcaption{font-weight:700;color:var(--sea-deep);margin-bottom:.25em}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.05;margin:0 .12em;font-variant-numeric:tabular-nums}
+.frac>span:first-child{border-bottom:2px solid currentColor;padding:0 .2em}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.steps li{display:grid;grid-template-columns:7.2em 1fr;gap:.6em;align-items:baseline}
+.steps b.k{color:var(--bougain);font-weight:700}
+.keyidea{margin-top:.9rem;padding:.7rem .9rem;border-radius:.7rem;background:#FFF4DA;font-weight:700}
+.mediar{margin-top:.6rem;color:var(--ink-soft);font-size:.92em}
+.mediar b{color:var(--sea-deep)}
+
+.plot{width:100%;height:auto;display:block;max-width:560px}
+.plot .grid{stroke:var(--line);stroke-width:1}
+.plot .axis{stroke:var(--ink);stroke-width:2}
+.plot .tick{fill:var(--ink-soft);font-size:13px;font-family:var(--font-body)}
+.plot .alabel{fill:var(--ink);font-size:14px;font-weight:700;font-family:var(--font-body)}
+.plot .ln{stroke:var(--sea);stroke-width:3.5;fill:none;stroke-linecap:round}
+.plot .ln.fit{stroke:var(--good)}
+.plot .pt{fill:var(--bougain);stroke:#fff;stroke-width:2}
+.plot .guide{stroke:var(--sea);stroke-dasharray:4 4;stroke-width:1.2}
+.lab{margin-top:1rem;padding:.9rem;border-radius:.8rem;background:var(--foam)}
+.lab h3{font-size:1.05em;color:var(--sea-deep);margin-bottom:.3em}
+.lab .plot{max-width:400px}
+.lab input[type=range]{width:100%;accent-color:var(--bougain)}
+.lab .kval{font-family:var(--font-display);font-weight:800;font-size:1.4em}
+.lab .fitmsg{font-weight:700}
+.lab .fitmsg.ok{color:var(--good)}
+.scalebox svg{width:100%;max-width:620px;height:auto;display:block}
+.sc-paper{fill:#F6E7C4;stroke:var(--wall);stroke-width:3}
+.sc-ink{fill:var(--ink);font-family:var(--font-body);font-size:15px}
+.sc-title{fill:var(--wall);font-family:var(--font-display);font-weight:800;font-size:20px}
+.sc-line{stroke:var(--bougain);stroke-width:3;stroke-dasharray:8 6}
+.sc-ruler{fill:#fff;stroke:var(--ink);stroke-width:1.5}
+.sc-tick{stroke:var(--ink);stroke-width:1.5}
+.sc-mark{fill:var(--sea-deep)}
+.prop-eq{display:flex;align-items:center;justify-content:center;gap:.6em;font-size:1.6em;font-family:var(--font-display);font-weight:800;margin:.6em 0;flex-wrap:wrap}
+.prop-eq .frac>span:first-child{border-bottom-width:3px}
+.boat svg{width:100%;max-width:460px;height:auto;display:block;margin:0 auto}
+
+/* Propongo */
+.rubric{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+.rubric .team{gap:.45rem}
+.rubric .crit{border:0;border-radius:.6em;padding:.45em .6em;text-align:left;font-size:.9em;background:var(--foam);display:flex;justify-content:space-between;gap:.4em}
+.rubric .crit[aria-pressed="true"]{background:var(--c);color:#fff}
+.ideas{margin:.6rem 0 0;padding-left:1.2em}
+.props{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;margin-top:.8rem}
+.prop{border-radius:.8rem;padding:.7rem .9rem;background:var(--foam);box-shadow:inset 5px 0 0 var(--c);min-width:0}
+.prop b{display:block;margin-bottom:.2em}
+.prop p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95em}
+.prop p.empty{color:var(--ink-soft);font-style:italic}
+
+/* Podio */
+.podium-wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1.2rem;max-width:1450px;margin:0 auto;align-items:start}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:.8rem;height:clamp(240px,46vh,460px);padding-top:1rem}
+.pcol{flex:1;max-width:11em;display:flex;flex-direction:column;align-items:center;gap:.4rem;height:100%;justify-content:flex-end;min-width:0}
+.pcol .bar2{width:100%;background:var(--c);border-radius:.8rem .8rem 0 0;display:grid;place-items:start center;padding-top:.5rem;color:#fff;font-family:var(--font-display);font-weight:800;font-size:1.8em;transition:height 1.2s cubic-bezier(.2,.9,.3,1)}
+.pcol .pname{font-weight:700;text-align:center;overflow-wrap:anywhere}
+.pcol .ppts{font-family:var(--font-display);font-weight:800;font-size:1.3em}
+.learned{margin:0;padding-left:1.2em;display:grid;gap:.35em}
+.ticket{border:3px dashed var(--bougain);border-radius:1rem;padding:1rem 1.2rem;background:var(--paper)}
+
+/* Guía */
+.overlay{position:fixed;inset:0;background:rgba(6,65,75,.55);display:grid;place-items:center;z-index:50;padding:16px}
+.guide{background:var(--paper);border-radius:1.2rem;max-width:1000px;width:100%;max-height:100%;overflow:auto;padding:1.4rem 1.6rem;font-size:.92em}
+.guide h2{font-size:1.8em;color:var(--sea-deep)}
+.guide h3{font-size:1.15em;color:var(--bougain);margin:1.1em 0 .4em}
+.guide p,.guide li{max-width:72ch}
+.guide .tscroll table{border-collapse:collapse;width:100%;font-size:.95em;min-width:520px}
+.guide th,.guide td{border-bottom:1px solid var(--line);padding:.4em .5em;text-align:left;vertical-align:top}
+.guide th{color:var(--sea-deep)}
+.guide .close{float:right}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:3px;border-radius:.35em;padding:0 .4em;font-size:.88em;background:var(--foam)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+
+@media (max-width:900px){
+  .start,.mapwrap,.ch-body,.podium-wrap,.lobby{grid-template-columns:minmax(0,1fr)}
+  .ch{height:auto}
+  .answers{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facade{max-width:320px}
+  .steps li{grid-template-columns:1fr;gap:.1em}
+  .joincard{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:480px){.rubric,.slots,.props,.opt-graphs{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand">La Ruta de la <i>k</i></div>
+    <button class="pinchip" id="pinchip" data-act="lobby" title="Ver la sala y el PIN" hidden></button>
+    <span class="live" id="live" hidden>Sin conexión</span>
+    <div class="scores" id="scores" aria-live="polite"></div>
+    <div class="tools">
+      <button class="tbtn" data-act="map" id="btn-map" title="Mapa (M)">Mapa</button>
+      <button class="tbtn" data-act="guide" title="Guía docente (G)">Guía</button>
+      <button class="tbtn" data-act="mute" id="btn-mute">Sonido: sí</button>
+      <button class="tbtn" data-act="fs" title="Pantalla completa (F)">Pantalla completa</button>
+    </div>
+  </header>
+  <main class="stage" id="stage"></main>
+</div>
+<div class="overlay" id="overlay" hidden></div>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+(function(){
+"use strict";
+/* ---------- conexión en vivo (Supabase Realtime: solo canales, sin base de datos) ---------- */
+const SB_URL='https://btcpcapytoycteafhfzt.supabase.co';
+const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ0Y3BjYXB5dG95Y3RlYWZoZnp0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxMzI2NTksImV4cCI6MjExMTcwODY1OX0.ErB2ni_hrQTACgL9j_g-JyN49aV_znTwk0IrZ9G6OxI';
+
+const TEAM_COLORS=['#C98A05','#0B8A94','#C8246C','#4A4FB8'];
+const OPT_COLORS=['var(--oA)','var(--oB)','var(--oC)','var(--oD)'];
+const DEFAULT_NAMES=['Murallas','Bahía','La Popa','Getsemaní'];
+const COMP={
+  interpreto:{label:'Interpreto',color:'#D9730D'}, ejercito:{label:'Ejercito',color:'#0B7C86'},
+  modelo:{label:'Modelo',color:'#C8246C'}, argumento:{label:'Argumento',color:'#2F8A3A'},
+  razono:{label:'Razono',color:'#24408E'}, soluciono:{label:'Soluciono problemas',color:'#C4392B'},
+  propongo:{label:'Propongo',color:'#7B3FA0'}
+};
+const LET='ABCD';
+const MAXP=1000, BONUS=200, TIME=45, FINAL_TIME=120;
+
+/* ---------- utilidades de contenido ---------- */
+const frac=(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`;
+function ptable(rows){
+  return `<div class="tscroll"><table class="ptable"><tbody>${rows.map(r=>`<tr><th scope="row">${r[0]}</th>${r.slice(1).map(v=>v==='?'?`<td class="miss">?</td>`:`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function plot(o){
+  const w=o.w||460,h=o.h||300,l=o.l||58,r=16,t=14,b=o.b||42;
+  const sx=x=>l+x/o.xmax*(w-l-r), sy=y=>h-b-y/o.ymax*(h-t-b);
+  let s=`<svg class="plot" viewBox="0 0 ${w} ${h}" role="img" aria-label="${o.aria||'Gráfica en el plano cartesiano'}">`;
+  for(let x=o.xstep;x<=o.xmax+1e-9;x+=o.xstep){s+=`<line class="grid" x1="${sx(x)}" y1="${sy(0)}" x2="${sx(x)}" y2="${sy(o.ymax)}"/><text class="tick" x="${sx(x)}" y="${sy(0)+18}" text-anchor="middle">${o.fx?o.fx(x):x}</text>`}
+  for(let y=o.ystep;y<=o.ymax+1e-9;y+=o.ystep){s+=`<line class="grid" x1="${sx(0)}" y1="${sy(y)}" x2="${sx(o.xmax)}" y2="${sy(y)}"/><text class="tick" x="${sx(0)-7}" y="${sy(y)+4}" text-anchor="end">${o.fy?o.fy(y):y}</text>`}
+  s+=`<line class="axis" x1="${sx(0)}" y1="${sy(0)}" x2="${sx(o.xmax)}" y2="${sy(0)}"/><line class="axis" x1="${sx(0)}" y1="${sy(0)}" x2="${sx(0)}" y2="${sy(o.ymax)}"/>`;
+  s+=`<text class="tick" x="${sx(0)-7}" y="${sy(0)+16}" text-anchor="end">0</text>`;
+  if(o.xlabel)s+=`<text class="alabel" x="${sx(o.xmax)}" y="${h-4}" text-anchor="end">${o.xlabel}</text>`;
+  if(o.ylabel)s+=`<text class="alabel" x="${sx(0)+6}" y="${t+12}">${o.ylabel}</text>`;
+  if(o.seg)s+=`<line class="ln" ${o.lineId?`id="${o.lineId}"`:''} x1="${sx(o.seg[0])}" y1="${sy(o.seg[1])}" x2="${sx(o.seg[2])}" y2="${sy(o.seg[3])}"/>`;
+  if(o.fn){let d='';for(let i=0;i<=40;i++){const x=o.xmax*i/40,y=o.fn(x);if(y>o.ymax)break;d+=(i?'L':'M')+sx(x).toFixed(1)+' '+sy(y).toFixed(1)}s+=`<path class="ln" d="${d}"/>`}
+  (o.pts||[]).forEach(p=>{if(o.guides)s+=`<line class="guide" x1="${sx(p[0])}" y1="${sy(0)}" x2="${sx(p[0])}" y2="${sy(p[1])}"/><line class="guide" x1="${sx(0)}" y1="${sy(p[1])}" x2="${sx(p[0])}" y2="${sy(p[1])}"/>`;s+=`<circle class="pt" cx="${sx(p[0])}" cy="${sy(p[1])}" r="${o.r||6}"/>`});
+  return s+'</svg>';
+}
+const miniGraph=(cfg)=>plot(Object.assign({w:280,h:140,l:30,b:24,xmax:4,ymax:50,xstep:1,ystep:10,r:5,fy:y=>y%20===0?y:''},cfg));
+
+/* ---------- las estaciones ---------- */
+const STATIONS=[
+{ name:'Torre del Reloj', x:505,y:292, comp:'interpreto', stamp:'Magnitudes',
+  ch:[{
+    title:'La frutera y el baldosero',
+    story:'En la Plaza de los Coches, junto a la Torre del Reloj, Doña Ceci, la palenquera, anota lo que cobra por sus vasos de fruta. A su lado, un artesano mide baldosas cuadradas para arreglar la plaza.',
+    visual:()=>`<div class="two-tables"><figure><figcaption>Tabla A · Vasos de fruta de Doña Ceci</figcaption>${ptable([['Vasos','1','2','3','4'],['Precio ($)','3.000','6.000','9.000','12.000']])}</figure><figure><figcaption>Tabla B · Baldosas cuadradas</figcaption>${ptable([['Lado (dm)','1','2','3','4'],['Área (dm²)','1','4','9','16']])}</figure></div>`,
+    q:'¿Qué afirmación es correcta?',
+    opts:['Las dos tablas muestran magnitudes directamente proporcionales.','La tabla A es proporcional; la tabla B solo está correlacionada.','La tabla B es proporcional; la tabla A solo está correlacionada.','En ninguna tabla las magnitudes están correlacionadas.'],
+    ans:1,
+    steps:[['Primero','En las dos tablas, cuando una magnitud aumenta la otra también aumenta: ambas están <b>directamente correlacionadas</b>.'],
+           ['Luego',`En la tabla A: ${frac('3.000','1')} = ${frac('6.000','2')} = ${frac('9.000','3')} = ${frac('12.000','4')} = 3.000. La razón es constante: <b>k = 3.000</b>.`],
+           ['Finalmente',`En la tabla B: ${frac('1','1')} = 1, ${frac('4','2')} = 2, ${frac('9','3')} = 3. La razón cambia, así que solo están <b>correlacionadas</b>.`]],
+    key:'Toda proporcionalidad directa es una correlación directa, pero no toda correlación directa es proporcional.',
+    ask:'¿Por qué la opción C es incorrecta? ¿Qué tendría que pasar en la tabla B para que fuera proporcional?'
+  },{
+    title:'¿Eso se puede medir?',
+    story:'Antes de seguir, el pregonero de la plaza quiere saber si el equipo reconoce una magnitud: una cualidad de un objeto a la cual se le puede asignar una medida.',
+    visual:()=>`<p class="story">Recuerden: la distancia, la masa, el tiempo y el precio son magnitudes.</p>`,
+    q:'¿Cuál de estas NO es una magnitud?',
+    opts:['La masa de un pargo rojo en el mercado de Bazurto (kg)','El tiempo de viaje en Transcaribe (min)','El sabor de una cocada','El precio de una arepa de huevo ($)'],
+    ans:2,
+    steps:[['Primero','Una magnitud es una cualidad a la que se le puede asignar una <b>medida</b>: un número con su unidad.'],['Luego','La masa (kg), el tiempo (min) y el precio ($) se miden.'],['Finalmente','El sabor no se mide con un número y una unidad: <b>no es una magnitud</b>.']],
+    key:'Magnitud = cualidad que se puede medir.',
+    ask:'Nombren otra magnitud que vean en el salón.'
+  }]},
+{ name:'Plaza de San Diego', x:408,y:240, comp:'ejercito', stamp:'Constante k',
+  ch:[{
+    title:'El raspao de Don Rafa',
+    story:'Don Rafa vende raspao en la Plaza de San Diego. Se le mojó la tabla de precios y solo se leen estos datos. El precio es directamente proporcional al número de raspaos.',
+    visual:()=>ptable([['Raspaos','2','4','5','8'],['Precio ($)','5.000','10.000','12.500','20.000']]),
+    q:'¿Cuál es la constante de proporcionalidad k (lo que cuesta un raspao)?',
+    opts:['$2.000','$2.500','$5.000','$1.250'],
+    ans:1,
+    steps:[['Primero',`Se calcula la razón ${frac('y','x')} entre cada precio y su número de raspaos.`],
+           ['Luego',`${frac('5.000','2')} = ${frac('10.000','4')} = ${frac('12.500','5')} = ${frac('20.000','8')} = 2.500`],
+           ['Finalmente','La razón es constante: <b>k = 2.500</b>. La ecuación es <b>P = 2.500 · n</b>.']],
+    key:'k = y ÷ x, y debe dar lo mismo en toda la tabla.',
+    ask:'Error común: elegir $5.000 porque es el primer precio. ¿Para cuántos raspaos es ese precio?'
+  },{
+    title:'Turistas con calor',
+    story:'Llega un grupo de 6 turistas y cada uno pide un raspao.',
+    visual:()=>ptable([['Raspaos','2','4','6'],['Precio ($)','5.000','10.000','?']]),
+    q:'¿Cuánto deben pagar entre todos?',
+    opts:['$12.000','$15.000','$13.500','$30.000'],
+    ans:1,
+    steps:[['Primero','Ya sabemos que k = 2.500 pesos por raspao.'],['Luego','P = 2.500 · 6'],['Finalmente','P = <b>$15.000</b>. También: 6 es el triple de 2, así que el precio es el triple de 5.000.']],
+    key:'Si una magnitud se triplica, la otra también se triplica.',
+    ask:'¿Quién lo resolvió sin multiplicar por k? ¿Cómo lo hizo?'
+  }]},
+{ name:'Las Bóvedas', x:470,y:176, comp:'modelo', stamp:'y = k · x',
+  ch:[{
+    title:'El coche de caballos',
+    story:'Desde Las Bóvedas sale un coche de caballos que recorre las murallas siempre al mismo ritmo. El cochero anotó el tiempo y la distancia.',
+    visual:()=>ptable([['Tiempo t (min)','2','5','8'],['Distancia d (m)','300','750','1.200']])+plot({xmax:10,ymax:1600,xstep:2,ystep:400,pts:[[2,300],[5,750],[8,1200]],guides:true,xlabel:'t (min)',ylabel:'d (m)',fy:y=>y.toLocaleString('es-CO'),aria:'Puntos del recorrido del coche'}),
+    q:'¿Qué ecuación modela el recorrido del coche?',
+    opts:['d = t + 150','d = 150 · t','t = 150 · d','d = 300 · t'],
+    ans:1, lab:true,
+    steps:[['Primero',`Se halla la constante: ${frac('300','2')} = ${frac('750','5')} = ${frac('1.200','8')} = 150 metros por minuto.`],
+           ['Luego',`Como ${frac('d','t')} = k, despejamos: d = k · t.`],
+           ['Finalmente','El modelo es <b>d = 150 · t</b>. La opción A falla: con t = 5 daría 155 m, no 750 m.']],
+    key:'Si y/x = k, entonces y = k · x.',
+    ask:'Usen el laboratorio: digan un valor de k y comprueben si la recta pasa por los tres puntos.'
+  },{
+    title:'¿Cuánto falta para llegar?',
+    story:'El coche mantiene el mismo ritmo: d = 150 · t. La vuelta completa de este recorrido es de 1.800 m.',
+    visual:()=>ptable([['Tiempo t (min)','2','8','?'],['Distancia d (m)','300','1.200','1.800']]),
+    q:'¿Cuántos minutos tarda en recorrer 1.800 m?',
+    opts:['10 min','12 min','15 min','18 min'],
+    ans:1,
+    steps:[['Primero','Usamos el modelo: 1.800 = 150 · t'],['Luego',`t = ${frac('1.800','150')}`],['Finalmente','t = <b>12 minutos</b>.']],
+    key:'El modelo sirve en las dos direcciones: para hallar y o para hallar x.',
+    ask:'¿Cómo podemos comprobar que 12 está bien?'
+  }]},
+{ name:'Castillo San Felipe', x:680,y:300, comp:'argumento', stamp:'Recta por el origen',
+  ch:[{
+    title:'Los cañones del Castillo',
+    story:'Cuatro cañones del Castillo de San Felipe dejaron su rastro en el plano cartesiano. Solo uno guarda el secreto de la proporcionalidad directa.',
+    visual:()=>`<p class="story">Observen cada gráfica: ¿es recta?, ¿pasa por el punto (0, 0)?, ¿cuando x aumenta, y aumenta?</p><p class="story"><b>Al revelar, cada equipo debe justificar su respuesta.</b> Una buena justificación gana +${BONUS}.</p>`,
+    graphs:[
+      miniGraph({seg:[0,10,4,50],pts:[[1,20],[2,30],[3,40]],aria:'Gráfica A: recta que empieza en 10'}),
+      miniGraph({fn:x=>3*x*x,pts:[[1,3],[2,12],[3,27],[4,48]],aria:'Gráfica B: curva'}),
+      miniGraph({seg:[0,0,4,48],pts:[[1,12],[2,24],[3,36]],aria:'Gráfica C: recta que pasa por el origen'}),
+      miniGraph({seg:[0,45,4,5],pts:[[1,35],[2,25],[3,15]],aria:'Gráfica D: recta que baja'})
+    ],
+    q:'¿Cuál gráfica representa magnitudes directamente proporcionales?',
+    opts:['A','B','C','D'],
+    ans:2,
+    steps:[['Primero','Los puntos de dos magnitudes directamente proporcionales están sobre una <b>línea recta</b>.'],
+           ['Luego','Esa recta debe pasar por el <b>origen (0, 0)</b>: si x = 0, entonces y = 0.'],
+           ['Finalmente',`A es recta pero empieza en 10 (${frac('20','1')} ≠ ${frac('30','2')}). B es curva: solo correlacionadas. D baja: no hay correlación directa. <b>Solo C cumple.</b>`]],
+    key:'Proporcionalidad directa: puntos alineados en una recta que pasa por el origen.',
+    ask:'Pide a cada equipo un argumento: ¿por qué la A no sirve si también es una recta?'
+  },{
+    title:'Juan tiene una teoría',
+    story:'Juan, un guía del Castillo, dice: «Si dos magnitudes aumentan juntas, entonces son directamente proporcionales».',
+    visual:()=>`<p class="story">Piensen en la tabla de las baldosas: lado 1, 2, 3 y área 1, 4, 9.</p>`,
+    q:'¿Tiene razón Juan?',
+    opts:['Sí, siempre que aumenten juntas.','No: además, la razón y/x debe ser constante.','Sí, si las dos son números enteros.','No, porque deben disminuir juntas.'],
+    ans:1,
+    steps:[['Primero','Que aumenten juntas solo prueba que están <b>correlacionadas</b>.'],['Luego','En las baldosas, lado y área aumentan juntas, pero 1/1, 4/2 y 9/3 son diferentes.'],['Finalmente','Para ser proporcionales hacen falta dos condiciones: correlación directa y <b>razón constante</b>.']],
+    key:'Un contraejemplo basta para refutar una afirmación.',
+    ask:'¿Qué es un contraejemplo? Den otro para la teoría de Juan.'
+  }]},
+{ name:'Cerro de La Popa', x:830,y:205, comp:'razono', stamp:'Escala',
+  ch:[{
+    title:'El mapa del corsario',
+    story:'En el Convento de La Popa encontramos un mapa antiguo dibujado a escala 1:50.000. Entre la Torre del Reloj y La Popa hay 5 cm en el mapa.',
+    visual:()=>scaleSVG(),
+    q:'¿Cuál es la distancia real entre la Torre del Reloj y La Popa?',
+    opts:['250 m','2,5 km','25 km','50 km'],
+    ans:1,
+    steps:[['Primero','La escala 1:50.000 significa que 1 cm en el mapa representa 50.000 cm en la realidad.'],
+           ['Luego',`Se plantea la proporción: ${frac('1','50.000')} = ${frac('5','x')}, de donde x = 5 · 50.000 = 250.000 cm.`],
+           ['Finalmente','250.000 cm = 2.500 m = <b>2,5 km</b>.']],
+    key:'La escala es una aplicación de la proporcionalidad directa: mapa y realidad tienen razón constante.',
+    ask:'¿Por qué 250 m es un error? ¿Qué conversión se olvidó?'
+  },{
+    title:'La maqueta de la garita',
+    story:'Una garita de la muralla mide 3 m de alto. Vamos a construir una maqueta a escala 1:50.',
+    visual:()=>ptable([['Maqueta (cm)','1','?'],['Real (cm)','50','300']]),
+    q:'¿Cuánto mide la garita en la maqueta?',
+    opts:['6 cm','15 cm','60 cm','0,6 cm'],
+    ans:0,
+    steps:[['Primero','3 m = 300 cm.'],['Luego',`${frac('1','50')} = ${frac('x','300')}`],['Finalmente','x = 300 ÷ 50 = <b>6 cm</b>.']],
+    key:'Antes de usar una escala, todas las medidas deben estar en la misma unidad.',
+    ask:'Si la maqueta fuera a escala 1:25, ¿la garita se vería más grande o más pequeña?'
+  }]},
+{ name:'Islas del Rosario', x:150,y:505, comp:'soluciono', stamp:'Propiedad fundamental',
+  ch:[{
+    title:'La lancha a las Islas del Rosario',
+    story:'En el muelle de La Bodeguita, el capitán sabe que su lancha gasta 4 galones de gasolina por cada 18 km. Hasta las Islas del Rosario hay 45 km.',
+    visual:()=>boatSVG()+`<div class="prop-eq">${frac('4 gal','18 km')} = ${frac('x gal','45 km')}</div>`,
+    q:'¿Cuántos galones necesita para llegar a las islas?',
+    opts:['8 galones','10 galones','12 galones','15 galones'],
+    ans:1,
+    steps:[['Primero','Galones y kilómetros son magnitudes directamente proporcionales.'],
+           ['Luego',`Por la propiedad fundamental: ${frac('4','18')} = ${frac('x','45')}, entonces x = ${frac('4 · 45','18')} = ${frac('180','18')}.`],
+           ['Finalmente','x = <b>10 galones</b>. Comprobación: la lancha recorre 18 ÷ 4 = 4,5 km por galón, y 45 ÷ 4,5 = 10.']],
+    key:'Propiedad fundamental: si p/q = r/s, se puede hallar el dato que falta.',
+    ask:'¿Quién resolvió de otra forma? (por ejemplo, hallando primero cuántos km recorre con 1 galón)'
+  },{
+    title:'Tanque lleno',
+    story:'La lancha recorre 4,5 km por cada galón. El tanque tiene 14 galones.',
+    visual:()=>ptable([['Galones','1','4','14'],['Kilómetros','4,5','18','?']]),
+    q:'¿Cuántos kilómetros puede recorrer con el tanque lleno?',
+    opts:['56 km','63 km','70 km','72 km'],
+    ans:1,
+    steps:[['Primero','k = 4,5 km por galón, así que d = 4,5 · g.'],['Luego','d = 4,5 · 14'],['Finalmente','d = <b>63 km</b>. ¿Le alcanza para ir y volver de las islas (90 km)? No.']],
+    key:'Resolver un problema incluye interpretar la respuesta en el contexto.',
+    ask:'¿Cuántos galones necesita para ir y volver?'
+  }]}
+];
+const FINAL={name:'Plaza de la Trinidad',x:585,y:348};
+
+/* ---------- dibujos ---------- */
+function scaleSVG(){
+  const x0=70,cm=70;let ticks='';
+  for(let i=0;i<=6;i++){ticks+=`<line class="sc-tick" x1="${x0+i*cm}" y1="196" x2="${x0+i*cm}" y2="214"/><text class="sc-ink" x="${x0+i*cm}" y="232" text-anchor="middle">${i}</text>`;
+    if(i<6)ticks+=`<line class="sc-tick" x1="${x0+i*cm+cm/2}" y1="196" x2="${x0+i*cm+cm/2}" y2="205"/>`;}
+  return `<div class="scalebox"><svg viewBox="0 0 560 250" role="img" aria-label="Mapa a escala con una regla: 5 centímetros entre la Torre del Reloj y La Popa">
+  <rect class="sc-paper" x="6" y="6" width="548" height="238" rx="14"/>
+  <text class="sc-title" x="24" y="38">Mapa del corsario · Escala 1:50.000</text>
+  <line class="sc-line" x1="${x0}" y1="120" x2="${x0+5*cm}" y2="120"/>
+  <g class="sc-mark"><rect x="${x0-14}" y="92" width="28" height="30" rx="3"/><rect x="${x0-6}" y="80" width="12" height="14"/></g>
+  <text class="sc-ink" x="${x0}" y="150" text-anchor="middle">Torre del Reloj</text>
+  <g class="sc-mark"><path d="M${x0+5*cm-30} 124 Q${x0+5*cm} 70 ${x0+5*cm+30} 124 Z"/><rect x="${x0+5*cm-8}" y="84" width="16" height="12"/></g>
+  <text class="sc-ink" x="${x0+5*cm}" y="150" text-anchor="middle">La Popa</text>
+  <text class="sc-ink" x="${x0+2.5*cm}" y="108" text-anchor="middle" font-weight="700">5 cm</text>
+  <rect class="sc-ruler" x="${x0-14}" y="186" width="${6*cm+28}" height="54" rx="4"/>${ticks}
+  <text class="sc-ink" x="${x0+6*cm+20}" y="232">cm</text>
+  </svg></div>`;
+}
+function boatSVG(){
+  return `<div class="boat"><svg viewBox="0 0 460 150" role="img" aria-label="Lancha rumbo a las Islas del Rosario">
+  <rect x="0" y="0" width="460" height="150" rx="14" style="fill:var(--sea-map)"/>
+  <path d="M0 112 Q30 102 60 112 T120 112 T180 112 T240 112 T300 112 T360 112 T420 112 T480 112 V150 H0Z" style="fill:var(--sea)"/>
+  <path d="M60 92 L190 92 L172 116 L76 116 Z" style="fill:var(--paper);stroke:var(--sea-deep);stroke-width:3"/>
+  <rect x="100" y="72" width="50" height="20" rx="4" style="fill:var(--ochre);stroke:var(--sea-deep);stroke-width:3"/>
+  <ellipse cx="380" cy="104" rx="60" ry="14" style="fill:var(--land)"/>
+  <path d="M372 104 Q376 70 392 58" style="fill:none;stroke:var(--wall);stroke-width:5"/>
+  <path d="M392 58 q-28 -6 -40 8 M392 58 q24 -10 38 2 M392 58 q-8 -20 -26 -22 M392 58 q16 -16 34 -12" style="fill:none;stroke:var(--good);stroke-width:5;stroke-linecap:round"/>
+  <path d="M200 100 C250 60 300 60 330 86" style="fill:none;stroke:var(--bougain);stroke-width:3;stroke-dasharray:4 8"/>
+  <text x="250" y="52" text-anchor="middle" style="fill:var(--sea-deep);font:700 17px var(--font-body)">45 km</text>
+  </svg></div>`;
+}
+function facadeSVG(){
+  return `<svg viewBox="0 0 420 470" role="img" aria-label="Fachada colonial de Cartagena con la letra k en la puerta">
+  <rect x="20" y="40" width="380" height="430" rx="6" style="fill:var(--ochre)"/>
+  <rect x="20" y="40" width="380" height="26" style="fill:var(--wall)"/>
+  <rect x="60" y="100" width="300" height="20" rx="3" style="fill:var(--sea-deep)"/>
+  ${Array.from({length:13},(_,i)=>`<rect x="${70+i*23}" y="120" width="6" height="58" style="fill:var(--sea-deep)"/>`).join('')}
+  <rect x="60" y="176" width="300" height="12" rx="3" style="fill:var(--sea-deep)"/>
+  ${[[70,92,26],[110,84,22],[150,96,18],[300,90,24],[340,86,20],[262,98,16],[40,120,20],[380,124,22],[30,170,16],[388,180,18]].map(([x,y,r],i)=>`<circle cx="${x}" cy="${y}" r="${r}" style="fill:${i%3===1?'#E0508F':'var(--bougain)'}"/>`).join('')}
+  <path d="M120 470 V300 A90 90 0 0 1 300 300 V470 Z" style="fill:var(--sea)"/>
+  <path d="M136 470 V302 A74 74 0 0 1 284 302 V470 Z" style="fill:var(--sea-deep)"/>
+  <text x="210" y="420" text-anchor="middle" style="fill:var(--paper);font-family:var(--font-display);font-style:italic;font-weight:800;font-size:170px">k</text>
+  <circle cx="268" cy="390" r="7" style="fill:var(--ochre)"/>
+  <rect x="0" y="460" width="420" height="10" style="fill:var(--wall)"/>
+  </svg>`;
+}
+function mapSVG(){
+  const nextIdx=STATIONS.findIndex((s,i)=>!state.done[i]);
+  const pin=(s,i,label,isFinal)=>{
+    const done=isFinal?state.finalDone:state.done[i];
+    const next=isFinal?(nextIdx===-1&&!state.finalDone):i===nextIdx;
+    const tw=Math.max(110,label.length*8.6+20);
+    const ty=s.y<440?32:-58;
+    return `<g class="pin ${done?'done':''} ${next?'next':''}" transform="translate(${s.x} ${s.y})" data-act="${isFinal?'final':'station'}" data-i="${i}" tabindex="0" role="button" aria-label="${isFinal?'Reto final':'Estación '+(i+1)}: ${label}">
+      ${next?'<circle class="ring" r="24"/>':''}<circle class="base" r="24"/><text class="n">${done?'✓':(isFinal?'★':i+1)}</text>
+      <rect class="tag" x="${-tw/2}" y="${ty}" width="${tw}" height="24" rx="12"/><text class="tagtxt" y="${ty+17}">${label}</text></g>`;
+  };
+  return `<svg viewBox="0 0 1000 600" class="map" role="group" aria-label="Mapa ilustrado de Cartagena con las estaciones de la misión">
+  <defs><pattern id="waves" width="44" height="22" patternUnits="userSpaceOnUse"><path d="M0 11 Q11 4 22 11 T44 11" class="wave"/></pattern></defs>
+  <rect width="1000" height="600" class="m-sea"/><rect width="1000" height="600" fill="url(#waves)"/>
+  <path class="m-land" d="M470 0 L1000 0 L1000 600 L760 600 C740 540 700 505 650 485 C612 470 600 440 618 405 C632 378 625 350 600 336 L560 326 C540 300 528 262 520 225 C508 160 486 80 470 0 Z"/>
+  <path class="m-land" d="M502 322 L548 272 L600 300 L612 352 L566 378 L515 362 Z"/>
+  <path class="m-land" d="M424 322 C398 372 362 438 322 516 C312 540 330 556 348 540 C384 478 422 418 456 352 Z"/>
+  <path class="m-land" d="M226 420 C236 380 306 370 346 400 C366 430 326 470 276 468 C241 466 222 446 226 420 Z"/>
+  ${[[95,560,26,12],[140,575,20,10],[185,556,24,11],[60,580,14,8],[225,580,16,8]].map(([x,y,rx,ry])=>`<ellipse class="m-land" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}"/>`).join('')}
+  <ellipse class="m-hill" cx="680" cy="304" rx="58" ry="34"/><ellipse class="m-hill" cx="830" cy="210" rx="96" ry="46"/>
+  <path class="m-city" d="M380 190 L470 158 L532 200 L548 272 L502 322 L420 322 L376 268 Z"/>
+  ${[[380,190],[470,158],[532,200],[548,272],[502,322],[420,322],[376,268]].map(([x,y])=>`<rect class="m-bastion" x="${x-7}" y="${y-7}" width="14" height="14" transform="rotate(45 ${x} ${y})"/>`).join('')}
+  <text class="m-label" x="150" y="150">Mar Caribe</text>
+  <text class="m-label" x="520" y="545">Bahía de Cartagena</text>
+  <text class="m-small" x="250" y="500">Tierrabomba</text>
+  <text class="m-small" x="318" y="455" transform="rotate(-58 318 455)">Bocagrande</text>
+  <g transform="translate(930 90)"><circle r="34" style="fill:var(--paper);opacity:.85"/><path d="M0 -28 L7 0 L0 28 L-7 0Z" style="fill:var(--bougain)"/><path d="M-28 0 L0 -6 L28 0 L0 6Z" style="fill:var(--sea-deep)"/><text y="-38" text-anchor="middle" style="fill:var(--sea-deep);font:700 15px var(--font-body)">N</text></g>
+  <path class="route" d="M505 292 L408 240 L470 176 C580 170 650 240 680 300 C730 262 780 222 830 205 C780 430 420 560 150 505 C300 430 470 360 585 348"/>
+  ${STATIONS.map((s,i)=>pin(s,i,s.name,false)).join('')}
+  ${pin(FINAL,99,FINAL.name,true)}
+  </svg>`;
+}
+
+/* ---------- estado ---------- */
+const fresh=()=>({screen:'start',pin:null,cids:[null,null,null,null],teams:DEFAULT_NAMES.map(n=>({name:n,score:0})),st:0,ch:0,log:{},done:[false,false,false,false,false,false],finalDone:false,finalOpen:false,proposals:['','','',''],prop:[[0,0,0],[0,0,0],[0,0,0],[0,0,0]],view:'sit',muted:false,lastStamp:-1,ticketShown:false,ideasShown:false,manual:[0,0,0,0]});
+let state=fresh();
+let saved=null;
+const SKEY='ruta-de-la-k-pantalla-v2';
+function save(){try{localStorage.setItem(SKEY,JSON.stringify(state))}catch(e){}}
+function loadSaved(){try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s&&s.screen&&s.screen!=='start'&&s.pin)saved=s}catch(e){}}
+
+/* ---------- sonido ---------- */
+let actx=null;
+function tone(f,d,type,t0,vol){if(state.muted)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;const t=actx.currentTime+(t0||0);g.gain.setValueAtTime(vol||.14,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+d+.02)}catch(e){}}
+const sfx={
+  tap:()=>tone(720,.06,'triangle',0,.08),
+  join:()=>{tone(660,.1,'triangle');tone(990,.18,'triangle',.08)},
+  good:()=>{tone(523,.16,'triangle');tone(659,.16,'triangle',.12);tone(784,.32,'triangle',.24)},
+  stamp:()=>{tone(140,.18,'square',0,.12);tone(880,.2,'triangle',.12,.1)},
+  tick:()=>tone(1000,.04,'square',0,.04),
+  end:()=>{tone(440,.22,'square',0,.08);tone(300,.45,'square',.22,.08)},
+  fanfare:()=>{[523,659,784,1047,784,1047].forEach((f,i)=>tone(f,.28,'triangle',i*.15,.12))}
+};
+
+/* ---------- temporizador (con fecha límite, para puntuar por velocidad) ---------- */
+const timer={left:TIME,total:TIME,run:false,deadline:0,id:null,shown:null};
+const remaining=()=>timer.run?Math.max(0,(timer.deadline-Date.now())/1000):timer.left;
+const elapsed=()=>Math.min(timer.total,Math.max(0,timer.total-remaining()));
+function timerReset(t){timerStop();timer.left=timer.total=t||TIME;paintTimer()}
+function timerStop(){if(timer.run)timer.left=remaining();timer.run=false;clearInterval(timer.id);timer.id=null;paintTimer()}
+function timerStart(){if(timer.run)return;if(timer.left<=0)timer.left=timer.total;timer.deadline=Date.now()+timer.left*1000;timer.run=true;clearInterval(timer.id);timer.id=setInterval(tick,200);paintTimer();pushState()}
+function tick(){const r=remaining(),s=Math.ceil(r);if(s!==timer.shown){timer.shown=s;if(s<=5&&s>0)sfx.tick();paintTimer()}if(r<=0){timer.left=0;timerStop();sfx.end();onTimeUp()}}
+function timerToggle(){if(timer.run){timerStop();pushState()}else timerStart()}
+function paintTimer(){const c=document.getElementById('clock');if(!c)return;const r=Math.ceil(remaining());c.style.setProperty('--p',Math.round(remaining()/timer.total*100));c.classList.toggle('low',r<=10);c.querySelector('span').textContent=r;const b=document.getElementById('btn-timer');if(b)b.textContent=timer.run?'Pausar':'Seguir'}
+function onTimeUp(){
+  if(state.screen==='ch'){const L=getLog();if(L.phase==='open')reveal()}
+  else if(state.screen==='final'&&state.finalOpen){state.finalOpen=false;render()}
+}
+
+/* ---------- conexión ---------- */
+let sb=null,chan=null,live=false,online=new Set(),pushT=null;
+function newPin(){return String(1000+Math.floor(Math.random()*9000))}
+function connect(){
+  if(!state.pin)return;
+  if(!window.supabase){setLive(false);return}
+  try{
+    sb=sb||window.supabase.createClient(SB_URL,SB_KEY,{realtime:{params:{eventsPerSecond:20}}});
+    if(chan){try{sb.removeChannel(chan)}catch(e){}}
+    online=new Set();
+    chan=sb.channel('rutak-'+state.pin,{config:{broadcast:{self:false},presence:{key:'host'}}});
+    chan.on('broadcast',{event:'hello'},()=>pushState(true))
+      .on('broadcast',{event:'join'},m=>onJoin(m.payload||{}))
+      .on('broadcast',{event:'answer'},m=>onAnswer(m.payload||{}))
+      .on('broadcast',{event:'propose'},m=>onPropose(m.payload||{}))
+      .on('presence',{event:'sync'},()=>{const st=chan.presenceState();online=new Set(Object.keys(st).filter(k=>k!=='host'));renderScores();if(state.screen==='lobby'||state.screen==='ch')render()})
+      .subscribe(s=>{setLive(s==='SUBSCRIBED');if(s==='SUBSCRIBED'){try{chan.track({role:'host'}).catch(()=>{})}catch(e){}pushState(true)}});
+  }catch(e){setLive(false)}
+}
+function setLive(on){live=on;const el=$('live');el.hidden=!state.pin;el.classList.toggle('on',on);el.textContent=on?'En vivo':'Sin conexión';}
+setInterval(()=>pushState(true),2500);
+function pushState(now){
+  if(!chan||!live)return;clearTimeout(pushT);
+  pushT=setTimeout(()=>{try{chan.send({type:'broadcast',event:'state',payload:snapshot()})}catch(e){}},now?0:120);
+}
+function snapshot(){
+  const s={v:2,pin:state.pin,screen:state.screen==='start'?'lobby':state.screen,
+    slots:state.teams.map((t,i)=>({name:t.name,color:TEAM_COLORS[i],cid:state.cids[i],score:t.score}))};
+  if(state.screen==='map'){const n=STATIONS.findIndex((x,i)=>!state.done[i]);s.next=n===-1?FINAL.name:STATIONS[n].name}
+  if(state.screen==='ch'){const st=STATIONS[state.st],c=st.ch[state.ch],L=getLog();
+    s.ch={key:key(),title:c.title,where:'Estación '+(state.st+1)+' · '+st.name+(state.ch?' · Reto extra':''),comp:COMP[st.comp].label,q:c.q,
+      opts:c.graphs?c.opts.map(o=>'Gráfica '+o):c.opts,graphs:!!c.graphs,phase:L.phase,remaining:Math.ceil(remaining()),total:timer.total,running:timer.run,
+      answered:L.a.map(a=>a!==null)};
+    if(L.phase==='rev'){s.ch.ans=c.ans;s.ch.picks=L.a;s.ch.pts=L.pts}}
+  if(state.screen==='final')s.final={open:state.finalOpen,remaining:Math.ceil(remaining()),running:timer.run,received:state.proposals.map(p=>p.length)};
+  return s;
+}
+const clean=(x,n)=>String(x==null?'':x).replace(/[\u0000-\u0009\u000b-\u001f\u007f<>]/g,'').trim().slice(0,n);
+const validSlot=s=>Number.isInteger(s)&&s>=0&&s<4;
+function onJoin(p){
+  const slot=p.slot,cid=clean(p.cid,40);if(!validSlot(slot)||!cid)return;
+  if(state.cids[slot]&&state.cids[slot]!==cid){pushState(true);return}
+  state.cids=state.cids.map(c=>c===cid?null:c);
+  const isNew=state.cids[slot]!==cid;
+  state.cids[slot]=cid;
+  const nm=clean(p.name,16);if(nm)state.teams[slot].name=nm;
+  if(isNew)sfx.join();
+  render();pushState(true);
+}
+function ownerOk(p){return validSlot(p.slot)&&state.cids[p.slot]&&state.cids[p.slot]===p.cid}
+function onAnswer(p){
+  if(state.screen!=='ch'||!ownerOk(p)||p.key!==key())return;
+  const L=getLog();if(L.phase!=='open'||L.a[p.slot]!==null){pushState(true);return}
+  const o=p.opt;if(!Number.isInteger(o)||o<0||o>3)return;
+  L.a[p.slot]=o;L.t[p.slot]=elapsed();sfx.tap();render();checkAll();
+}
+function onPropose(p){
+  if(state.screen!=='final'||!state.finalOpen||!ownerOk(p))return;
+  state.proposals[p.slot]=clean(p.text,500);render();
+}
+function checkAll(){
+  const L=getLog();const claimed=state.cids.map((c,i)=>c?i:-1).filter(i=>i>=0);
+  if(!claimed.length)return;
+  if(claimed.every(i=>L.a[i]!==null)&&state.teams.every((t,i)=>L.a[i]!==null||!state.cids[i])){setTimeout(()=>{if(getLog().phase==='open')reveal()},900)}
+}
+
+/* ---------- render ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let floats={};
+function renderScores(){
+  $('scores').innerHTML=state.screen==='start'?'':state.teams.map((t,i)=>{const on=state.cids[i]&&online.has(state.cids[i]);return `<div class="score" style="--c:${TEAM_COLORS[i]}"><span class="dot ${on?'on':''}" title="${on?'Computador conectado':'Sin computador conectado'}"></span><span>${esc(t.name)}</span><b class="num">${t.score}</b>${floats[i]?`<span class="float">${floats[i]>0?'+':''}${floats[i]}</span>`:''}</div>`}).join('');
+  floats={};
+  $('btn-map').hidden=state.screen==='start'||state.screen==='lobby';
+  $('btn-mute').textContent='Sonido: '+(state.muted?'no':'sí');
+  const pc=$('pinchip');pc.hidden=!state.pin;if(state.pin)pc.textContent='PIN '+state.pin;
+}
+function render(){
+  const st=$('stage');
+  const sc=state.screen;
+  st.innerHTML=sc==='start'?startHTML():sc==='lobby'?lobbyHTML():sc==='map'?mapHTML():sc==='ch'?chHTML():sc==='final'?finalHTML():podiumHTML();
+  renderScores();paintTimer();
+  if(sc==='lobby')drawQR();
+  if(sc==='podium')requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.bar2').forEach(b=>b.style.height=b.dataset.h)));
+  if(sc==='ch'){const cur=STATIONS[state.st].ch[state.ch];if(cur.lab&&state.view==='exp')bindLab()}
+  save();pushState();
+}
+const joinURL=()=>{try{return new URL('./',location.href).href}catch(e){return location.origin+'/'}};
+function drawQR(){
+  const el=$('qr');if(!el)return;el.innerHTML='';
+  const url=joinURL()+'?pin='+state.pin;
+  try{if(window.QRCode)new QRCode(el,{text:url,width:180,height:180,colorDark:'#06414B',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});else el.hidden=true}catch(e){el.hidden=true}
+}
+function startHTML(){
+  return `<section class="start">
+   <div>
+    <div class="eyebrow">Matemáticas · Grado 7.° · Proporcionalidad directa</div>
+    <h1>La Ruta de la <i>k</i></h1>
+    <p class="lede">Los precios de la ciudad amurallada se enloquecieron: nada guarda proporción. Solo quien domine la <b>constante de proporcionalidad k</b> puede devolver el orden. Cada equipo juega desde su computador: recorran seis estaciones de Cartagena, respondan rápido y bien, y lleguen a la Plaza de la Trinidad para el reto final.</p>
+    <div class="start-actions">
+      <button class="btn hot big" data-act="begin">Abrir la sala de juego</button>
+      ${saved?`<button class="btn gold" data-act="resume">Continuar partida (PIN ${esc(saved.pin)})</button>`:''}
+      <button class="btn alt" data-act="guide">Guía para el docente</button>
+    </div>
+   </div>
+   <div class="facade">${facadeSVG()}</div>
+  </section>`;
+}
+function lobbyHTML(){
+  const url=joinURL().replace(/^https?:\/\//,'').replace(/\/$/,'');
+  const n=state.cids.filter(Boolean).length;
+  return `<section class="lobby">
+   <div style="display:grid;gap:1rem">
+    <div class="joincard">
+      <div><div class="eyebrow" style="color:var(--ochre)">Cada equipo entra en</div><div class="url">${esc(url)}</div>
+        <div class="eyebrow" style="color:#fff;margin-top:1rem">PIN de la partida</div><div class="pinbig num">${esc(state.pin)}</div></div>
+      <div class="qr" id="qr" aria-label="Código QR para entrar"></div>
+    </div>
+    <div class="card"><h3>¿Un equipo no tiene computador?</h3><p style="margin:0">Puede jugar con tarjetas A, B, C y D: en cada pregunta marcas su letra a mano en su tarjeta de la pantalla.</p></div>
+   </div>
+   <div style="display:grid;gap:1rem">
+    <div class="slots">${state.teams.map((t,i)=>{const c=state.cids[i],on=c&&online.has(c);return `<div class="slot ${c?'joined':''}" style="--c:${TEAM_COLORS[i]}"><div class="nm">${esc(t.name)}</div><div class="st ${on?'on':''}">${c?(on?'● Conectado':'Se desconectó: que recargue la página'):'Esperando equipo…'}</div>${c?`<button class="mini" data-act="release" data-t="${i}">Liberar este lugar</button>`:''}</div>`}).join('')}</div>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;justify-content:flex-end;align-items:center"><span style="color:var(--ink-soft);margin-right:auto">${n} de 4 equipos dentro</span><button class="btn hot big ${n?'pulse':''}" data-act="tomap">Comenzar la ruta</button></div>
+   </div>
+  </section>`;
+}
+function mapHTML(){
+  const nextIdx=STATIONS.findIndex((s,i)=>!state.done[i]);
+  const ns=STATIONS[nextIdx];
+  return `<section class="mapwrap">
+   <div>${mapSVG()}</div>
+   <aside class="side">
+    <div class="card"><h3>${nextIdx===-1?(state.finalDone?'¡Misión cumplida!':'Último paso: el reto final'):'Próxima estación: '+(nextIdx+1)}</h3>
+      <p style="margin:0 0 .7em">${nextIdx===-1?(state.finalDone?'Vean el podio y lo que aprendimos.':'Vamos a la Plaza de la Trinidad, en Getsemaní.'):ns.name+' · <span class="chip" style="--c:'+COMP[ns.comp].color+'">'+COMP[ns.comp].label+'</span>'}</p>
+      ${nextIdx===-1?(state.finalDone?`<button class="btn hot" data-act="podium">Ver el podio</button>`:`<button class="btn hot" data-act="final">Ir al reto final</button>`):`<button class="btn hot" data-act="station" data-i="${nextIdx}">Ir a la estación ${nextIdx+1}</button>`}
+    </div>
+    <div class="card"><h3>Sellos de la misión</h3>
+      <div class="stamps">${STATIONS.map((s,i)=>`<div class="stamp ${state.done[i]?'on':''} ${state.lastStamp===i?'pop':''}" style="--c:${COMP[s.comp].color}">${state.done[i]?s.stamp:i+1}</div>`).join('')}</div>
+    </div>
+    <div class="card"><h3>Competencias en la ruta</h3>
+      <ul class="legend" style="margin:0;padding-left:1em">${STATIONS.map((s,i)=>`<li>${i+1}. ${s.name} · <span class="chip" style="--c:${COMP[s.comp].color}">${COMP[s.comp].label}</span></li>`).join('')}<li>★ ${FINAL.name} · <span class="chip" style="--c:${COMP.propongo.color}">Propongo</span></li></ul>
+    </div>
+   </aside></section>`;
+}
+const key=()=>state.st+'-'+state.ch;
+function getLog(){return state.log[key()]||(state.log[key()]={a:[null,null,null,null],t:[0,0,0,0],pts:[0,0,0,0],phase:'ready',bonus:[0,0,0,0]})}
+function votesFor(i,L){
+  const who=L.a.map((a,t)=>a===i?t:-1).filter(t=>t>=0);
+  return `<span class="votes"><span class="vcount num">${who.length}</span>${who.map(t=>`<span class="vote" style="--c:${TEAM_COLORS[t]}">${esc(state.teams[t].name)}</span>`).join('')}</span>`;
+}
+function chHTML(){
+  const s=STATIONS[state.st],c=s.ch[state.ch],L=getLog(),comp=COMP[s.comp];
+  const isExtra=state.ch>0,rev=L.phase==='rev';
+  const cls=i=>rev?(i===c.ans?'ok':'dim'):'';
+  const optsHTML=c.graphs
+    ?`<div class="opts opt-graphs">${c.graphs.map((g,i)=>`<div class="opt ${cls(i)}" style="--oc:${OPT_COLORS[i]}"><span class="L">${LET[i]}</span>${g}${rev?votesFor(i,L):''}</div>`).join('')}</div>`
+    :`<ol class="opts">${c.opts.map((o,i)=>`<li class="opt ${cls(i)}" style="--oc:${OPT_COLORS[i]}"><span class="L">${LET[i]}</span><span>${o}</span>${rev?votesFor(i,L):''}</li>`).join('')}</ol>`;
+  const exp=`<ol class="steps">${c.steps.map(([a,b])=>`<li><b class="k">${a},</b><span>${b}</span></li>`).join('')}</ol><div class="keyidea">${c.key}</div><p class="mediar"><b>Pregunta para mediar:</b> ${c.ask}</p>${c.lab?labHTML():''}`;
+  const left=rev&&state.view==='exp'?exp:`<p class="story">${c.story}</p>${c.visual()}`;
+  const nAns=L.a.filter(a=>a!==null).length;
+  const head=L.phase==='open'
+    ?`<div class="counter"><b class="num">${nAns}</b><span>respuestas</span></div><div class="timer"><div class="clock num" id="clock"><span></span></div><button class="btn alt" data-act="timer" id="btn-timer">Pausar</button></div>`
+    :rev?`<div class="counter"><b class="num">${nAns}</b><span>respuestas</span></div>`:'';
+  const hint=L.phase==='ready'?'Lean la situación juntos. Cuando estén listos, abran las respuestas: los computadores mostrarán los botones.'
+    :L.phase==='open'?'Los equipos responden desde su computador. Más rápido y correcto = más puntos (hasta '+MAXP+').'
+    :'Pidan a cada equipo que justifique: +'+BONUS+' por un buen argumento.';
+  return `<section class="ch">
+   <div class="ch-head">
+     <div><div class="where">Estación ${state.st+1} · ${s.name}${isExtra?' · Reto extra':''}</div><span class="chip" style="--c:${comp.color}">${comp.label}</span></div>
+     <h2>${c.title}</h2>${head}
+   </div>
+   <div class="ch-body">
+     <div class="panel">${rev?`<div class="tabs" role="group" aria-label="Vista"><button data-act="view" data-v="exp" aria-pressed="${state.view==='exp'}">Explicación</button><button data-act="view" data-v="sit" aria-pressed="${state.view==='sit'}">Situación</button></div>`:''}${left}</div>
+     <div class="panel"><p class="qtext">${c.q}</p>${optsHTML}</div>
+   </div>
+   <div>
+     <div class="answers">${state.teams.map((t,i)=>teamCard(t,i,c,L)).join('')}</div>
+     <div class="actions" style="margin-top:.7rem">
+       <span class="hint">${hint}</span>
+       <button class="btn alt" data-act="map">Volver al mapa</button>
+       ${L.phase==='ready'?`<button class="btn hot big pulse" data-act="open">Abrir respuestas (${TIME} s)</button>`
+        :L.phase==='open'?`<button class="btn hot" data-act="reveal">Revelar ya</button>`
+        :(!(isExtra||!s.ch[1])?`<button class="btn alt" data-act="extra">Reto extra</button>`:'')+`<button class="btn hot" data-act="next">Continuar la ruta</button>`}
+     </div>
+   </div>
+  </section>`;
+}
+function teamCard(t,i,c,L){
+  const a=L.a[i],cid=state.cids[i],on=cid&&online.has(cid);
+  let body='';
+  if(L.phase==='rev'){
+    const ok=a===c.ans;
+    body=`<div class="res ${a===null?'':ok?'ok':'no'}"><span>${a===null?'Sin respuesta':ok?'¡Correcto! +'+L.pts[i]:'Respondió '+LET[a]}</span><button class="bonus" data-act="bonus" data-t="${i}" aria-pressed="${!!L.bonus[i]}">Argumento +${BONUS}</button></div>`;
+  }else if(L.phase==='open'){
+    const manual=!cid||state.manual[i];
+    body=`<div class="stat ${a!==null?'done':''}"><span>${a!==null?'✓ Respondió':(cid?(on?'Pensando…':'Desconectado'):'Marca su tarjeta')}</span>${cid&&a===null?`<button class="mini" data-act="manual" data-t="${i}">${state.manual[i]?'Ocultar':'A mano'}</button>`:''}</div>
+      ${manual&&a===null?`<div class="letters">${[0,1,2,3].map(j=>`<button data-act="ans" data-t="${i}" data-o="${j}" aria-label="${esc(t.name)} responde ${LET[j]}">${LET[j]}</button>`).join('')}</div>`:''}`;
+  }else{
+    body=`<div class="stat ${on?'done':''}"><span>${cid?(on?'● Conectado':'Desconectado'):'Sin computador (tarjetas)'}</span></div>`;
+  }
+  return `<div class="team" style="--c:${TEAM_COLORS[i]}"><div class="tn"><span>${esc(t.name)}</span><b class="num">${t.score}</b></div>${body}</div>`;
+}
+function labHTML(){
+  return `<div class="lab"><h3>Laboratorio del modelo: ajusten k</h3>
+   <p style="margin:.2em 0 .5em">Muevan k hasta que la recta d = k · t pase por los tres puntos del cochero.</p>
+   <div>${plot({xmax:10,ymax:1600,xstep:2,ystep:400,pts:[[2,300],[5,750],[8,1200]],seg:[0,0,10,1000],lineId:'labline',xlabel:'t (min)',ylabel:'d (m)',fy:y=>y.toLocaleString('es-CO'),aria:'Recta d igual a k por t y los puntos del cochero'})}</div>
+   <label for="kslider">k = <span class="kval num" id="kval">100</span> m/min</label>
+   <input type="range" id="kslider" min="50" max="250" step="10" value="${state.labK||100}">
+   <div class="fitmsg" id="fitmsg" aria-live="polite"></div></div>`;
+}
+function bindLab(){
+  const sl=$('kslider');if(!sl)return;
+  const w=460,h=300,l=58,r=16,t=14,b=42,sx=x=>l+x/10*(w-l-r),sy=y=>h-b-y/1600*(h-t-b);
+  const upd=()=>{const k=+sl.value;state.labK=k;$('kval').textContent=k;let x1=10,y1=k*10;if(y1>1600){y1=1600;x1=1600/k}
+    const ln=$('labline');ln.setAttribute('x2',sx(x1));ln.setAttribute('y2',sy(y1));
+    const fit=k===150;ln.classList.toggle('fit',fit);const m=$('fitmsg');m.classList.toggle('ok',fit);
+    m.textContent=fit?'¡Encaja! d = 150 · t pasa por (2, 300), (5, 750) y (8, 1.200).':(k<150?'La recta queda por debajo de los puntos: k es muy pequeña.':'La recta queda por encima de los puntos: k es muy grande.');};
+  sl.addEventListener('input',()=>{upd();if(+sl.value===150)sfx.good()});upd();
+}
+function finalHTML(){
+  const crit=['Situación real con dos magnitudes','Constante k correcta','Tabla o ecuación correcta'];
+  const head=state.finalOpen?`<div class="timer"><div class="clock num" id="clock"><span></span></div><button class="btn alt" data-act="timer" id="btn-timer">Pausar</button></div>`:'';
+  return `<section class="ch">
+   <div class="ch-head"><div><div class="where">Reto final · ${FINAL.name}, Getsemaní</div><span class="chip" style="--c:${COMP.propongo.color}">Propongo</span></div>
+   <h2>Inventen su propia proporción</h2>${head}</div>
+   <div class="ch-body">
+     <div class="panel"><p class="qtext" style="font-size:1.25em">Cada equipo escribe en su computador una situación de Cartagena con dos magnitudes directamente proporcionales: las magnitudes, la constante k y una tabla de 3 parejas o la ecuación.</p>
+       <button class="btn alt" data-act="ideas">${state.ideasShown?'Ocultar ideas':'Ideas si un equipo se bloquea'}</button>
+       ${state.ideasShown?`<ul class="ideas"><li>Arepas de huevo y lo que se paga por ellas.</li><li>Galones de pintura y metros de muralla pintados.</li><li>Minutos en bicicleta por el malecón y metros recorridos, a ritmo constante.</li><li>Bolsas de cocadas y número de cocadas, si cada bolsa trae las mismas.</li></ul>`:''}
+       <div class="props">${state.teams.map((t,i)=>`<div class="prop" style="--c:${TEAM_COLORS[i]}"><b>${esc(t.name)}</b>${state.proposals[i]?`<p>${esc(state.proposals[i])}</p>`:`<p class="empty">${state.cids[i]?(state.finalOpen?'Escribiendo…':'Aún sin propuesta'):'Lo presenta en voz alta'}</p>`}</div>`).join('')}</div>
+     </div>
+     <div class="panel"><p class="qtext" style="font-size:1.2em">Rúbrica: +${BONUS} por criterio</p>
+       <div class="rubric">${state.teams.map((t,i)=>`<div class="team" style="--c:${TEAM_COLORS[i]}"><div class="tn"><span>${esc(t.name)}</span><b class="num">${t.score}</b></div>
+         ${crit.map((cr,j)=>`<button class="crit" data-act="crit" data-t="${i}" data-j="${j}" aria-pressed="${!!state.prop[i][j]}"><span>${cr}</span><b>+${BONUS}</b></button>`).join('')}</div>`).join('')}</div>
+     </div>
+   </div>
+   <div class="actions"><span class="hint">${state.finalOpen?'Las propuestas aparecen aquí mientras los equipos escriben.':'Abre la escritura para que los computadores muestren el cuadro de texto.'}</span>
+     <button class="btn alt" data-act="map">Volver al mapa</button>
+     ${state.finalOpen?`<button class="btn alt" data-act="closefinal">Cerrar escritura</button>`:`<button class="btn hot pulse" data-act="openfinal">Abrir escritura (2 min)</button>`}
+     <button class="btn hot" data-act="podium">Ver el podio</button></div>
+  </section>`;
+}
+function podiumHTML(){
+  const order=state.teams.map((t,i)=>({name:t.name,score:t.score,i})).sort((a,b)=>b.score-a.score);
+  const max=Math.max(1,order[0].score);
+  const arrange=[order[1],order[0],order[2],order[3]];
+  const place=t=>order.filter(o=>o.score>t.score).length+1;
+  const tied=order.filter(t=>t.score===order[0].score).map(t=>esc(t.name));
+  const list=tied.length>1?tied.slice(0,-1).join(', ')+' y '+tied[tied.length-1]:tied[0];
+  const headline=tied.length>1?`¡Empate en la cima: ${list}!`:`¡${list} devolvió el orden a Cartagena!`;
+  return `<section class="podium-wrap">
+   <div class="card"><div class="eyebrow">Misión cumplida</div><h2 style="font-size:2em;color:var(--sea-deep)">${headline}</h2>
+     <div class="podium">${arrange.map(t=>`<div class="pcol" style="--c:${TEAM_COLORS[t.i]}"><div class="pname">${esc(t.name)}</div><div class="ppts num">${t.score}</div><div class="bar2" style="height:6%" data-h="${Math.max(12,Math.round(t.score/max*78))}%">${place(t)}.°</div></div>`).join('')}</div>
+   </div>
+   <div class="side">
+    <div class="card"><h3>Lo que aprendimos en la ruta</h3><ol class="learned">
+      <li>Una <b>magnitud</b> es una cualidad que se puede medir.</li>
+      <li>Dos magnitudes están <b>directamente correlacionadas</b> si aumentan (o disminuyen) juntas.</li>
+      <li>Son <b>directamente proporcionales</b> si además ${frac('y','x')} = k es constante. Entonces <b>y = k · x</b>.</li>
+      <li>Su gráfica es una <b>recta que pasa por el origen</b>.</li>
+      <li><b>Propiedad fundamental:</b> ${frac('p','q')} = ${frac('r','s')} permite hallar el dato que falta.</li>
+      <li>La <b>escala</b> de mapas y maquetas es una aplicación de la proporcionalidad directa.</li></ol></div>
+    <div class="ticket"><div class="eyebrow">Ticket de salida</div><p style="margin:.3em 0;font-weight:700">Si 3 cocadas cuestan $4.500, ¿cuánto cuestan 7? Escribe k y la ecuación.</p>
+      ${state.ticketShown?`<p style="margin:.3em 0">k = ${frac('4.500','3')} = 1.500 · P = 1.500 · n · 7 cocadas cuestan <b>$10.500</b></p>`:''}
+      <button class="btn alt" data-act="ticket">${state.ticketShown?'Ocultar solución':'Ver solución'}</button></div>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn alt" data-act="map">Volver al mapa</button><button class="btn" data-act="reset">Nueva partida</button></div>
+   </div></section>`;
+}
+
+/* ---------- guía docente ---------- */
+function guideHTML(){
+  return `<div class="guide" role="dialog" aria-modal="true" aria-label="Guía para el docente">
+  <button class="btn alt close" data-act="closeguide">Cerrar</button>
+  <div class="eyebrow">Guía para el docente</div><h2>Micro clase: proporcionalidad directa</h2>
+  <p><b>Grado:</b> 7.° · <b>Duración:</b> 15 a 20 minutos (juego: unos 10) · <b>Formato:</b> pantalla principal proyectada y un computador por equipo · <b>Fuente:</b> texto de Matemáticas 7, págs. 35 a 40.</p>
+  <h3>Objetivo de aprendizaje</h3>
+  <p>Que el estudiante reconozca cuándo dos magnitudes son directamente proporcionales, halle la constante k, la represente en tabla, gráfica y ecuación (y = k · x) y la use para resolver problemas de su contexto, incluida la escala.</p>
+  <h3>Referentes del MEN</h3>
+  <ul><li><b>Pensamiento variacional (6.° a 7.°):</b> «Analizo las propiedades de correlación positiva y negativa entre variables, de variación lineal o de proporcionalidad directa y de proporcionalidad inversa en contextos aritméticos y geométricos».</li>
+  <li><b>Pensamiento numérico (6.° a 7.°):</b> «Justifico el uso de representaciones y procedimientos en situaciones de proporcionalidad directa e inversa».</li>
+  <li><b>Procesos generales:</b> comunicación, razonamiento, modelación, resolución de problemas y ejercitación de procedimientos.</li></ul>
+  <h3>Antes de empezar</h3>
+  <ol><li>Abre esta pantalla en el computador del videobeam y pulsa <b>Abrir la sala de juego</b>: aparece un PIN de 4 cifras y un código QR.</li>
+  <li>Cada equipo abre en su computador la dirección que muestra la sala (o escanea el QR), escribe el PIN y elige su equipo.</li>
+  <li>Cuando estén dentro, pulsa <b>Comenzar la ruta</b>. Si un equipo no tiene computador, juega con tarjetas y tú marcas su letra a mano.</li></ol>
+  <h3>Secuencia sugerida</h3>
+  <div class="tscroll"><table><thead><tr><th>Momento</th><th>Tiempo</th><th>Qué pasa</th></tr></thead><tbody>
+   <tr><td>Inicio</td><td>3 min</td><td>Pregunta detonante: «Si 2 raspaos cuestan $5.000, ¿cuánto cuestan 4? ¿Y 5?». Mientras tanto los equipos entran a la sala.</td></tr>
+   <tr><td>Desarrollo</td><td>10 min</td><td>La Ruta de la k: 6 estaciones (unos 80 segundos cada una) y el reto final. Los retos extra solo si sobra tiempo.</td></tr>
+   <tr><td>Cierre</td><td>4 min</td><td>Podio, síntesis de «Lo que aprendimos» y ticket de salida individual.</td></tr></tbody></table></div>
+  <h3>Cómo funciona cada pregunta</h3>
+  <ol><li>Lean juntos la situación en la pantalla principal.</li>
+  <li>Pulsa <b>Abrir respuestas</b>: arranca el reloj (${TIME} s) y los computadores muestran cuatro botones.</li>
+  <li>Cada respuesta correcta vale entre 500 y ${MAXP} puntos: más rápido, más puntos. Cuando todos responden o se acaba el tiempo, la respuesta se revela sola.</li>
+  <li>La pantalla muestra qué eligió cada equipo. Pide una justificación y premia con <b>Argumento +${BONUS}</b>.</li>
+  <li>La pestaña <b>Explicación</b> muestra la solución con los pasos del libro (Primero, Luego, Finalmente).</li></ol>
+  <h3>Estaciones y competencias</h3>
+  <div class="tscroll"><table><thead><tr><th>Estación</th><th>Competencia</th><th>Contenido</th></tr></thead><tbody>
+   <tr><td>1. Torre del Reloj</td><td>Interpreto</td><td>Correlación directa frente a proporcionalidad directa. Extra: qué es una magnitud.</td></tr>
+   <tr><td>2. Plaza de San Diego</td><td>Ejercito</td><td>Calcular k = y/x en una tabla. Extra: completar la tabla.</td></tr>
+   <tr><td>3. Las Bóvedas</td><td>Modelo</td><td>Escribir y = k · x. Laboratorio interactivo: ajustar k para que la recta pase por los puntos.</td></tr>
+   <tr><td>4. Castillo San Felipe</td><td>Argumento</td><td>La gráfica es una recta que pasa por el origen. Extra: refutar con un contraejemplo.</td></tr>
+   <tr><td>5. Cerro de La Popa</td><td>Razono</td><td>Escala 1:50.000 y conversión de unidades. Extra: maqueta a escala 1:50.</td></tr>
+   <tr><td>6. Islas del Rosario</td><td>Soluciono problemas</td><td>Propiedad fundamental p/q = r/s. Extra: interpretar el resultado en el contexto.</td></tr>
+   <tr><td>★ Plaza de la Trinidad</td><td>Propongo</td><td>Cada equipo escribe su situación proporcional en su computador; aparece en pantalla y se califica con rúbrica.</td></tr></tbody></table></div>
+  <h3>Si algo falla</h3>
+  <ul><li><b>Un equipo se desconecta:</b> que recargue la página; vuelve a su lugar solo. Si cambió de computador, pulsa el PIN arriba, luego <b>Liberar este lugar</b>, y que entre de nuevo.</li>
+  <li><b>Se cae el internet:</b> el indicador arriba dice «Sin conexión». Sigue jugando con tarjetas: el botón <b>A mano</b> de cada equipo permite marcar su letra.</li>
+  <li><b>Se recarga la pantalla principal:</b> pulsa <b>Continuar partida</b>; se conserva el PIN y los puntos.</li></ul>
+  <h3>Errores frecuentes y cómo mediarlos</h3>
+  <ul><li><b>Confundir correlación con proporcionalidad:</b> usar el contraejemplo de las baldosas (lado y área).</li>
+  <li><b>Creer que toda recta es proporcional:</b> preguntar «¿cuánto vale y cuando x = 0?».</li>
+  <li><b>Usar estrategias aditivas</b>: comparar d = t + 150 con d = 150 · t en un caso concreto.</li>
+  <li><b>Olvidar convertir unidades en la escala:</b> preguntar «¿en qué unidad quedó el resultado?».</li></ul>
+  <h3>Atajos de teclado</h3>
+  <p><span class="kbd">Espacio</span> abrir respuestas o pausar · <span class="kbd">R</span> revelar · <span class="kbd">N</span> continuar · <span class="kbd">M</span> mapa · <span class="kbd">G</span> guía · <span class="kbd">F</span> pantalla completa.</p>
+  </div>`;
+}
+
+/* ---------- confeti ---------- */
+function confetti(ms){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cv=$('confetti');cv.hidden=false;const ctx=cv.getContext('2d');cv.width=innerWidth;cv.height=innerHeight;
+  const cols=[...TEAM_COLORS,'#E5A21B','#1D8A4C'];const P=Array.from({length:160},()=>({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.5,vx:(Math.random()-.5)*3,vy:2+Math.random()*4,r:5+Math.random()*7,c:cols[Math.random()*cols.length|0],a:Math.random()*6}));
+  const t0=performance.now();(function f(t){ctx.clearRect(0,0,cv.width,cv.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.a+=.1;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.a);ctx.fillStyle=p.c;ctx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);ctx.restore()});
+    if(t-t0<(ms||3500))requestAnimationFrame(f);else{ctx.clearRect(0,0,cv.width,cv.height);cv.hidden=true}})(t0);
+}
+
+/* ---------- acciones ---------- */
+function goStation(i){state.st=i;state.ch=0;state.view='sit';state.screen='ch';state.manual=[0,0,0,0];timerReset(TIME);render()}
+function addScore(i,v){state.teams[i].score+=v;floats[i]=(floats[i]||0)+v}
+function reveal(){
+  const c=STATIONS[state.st].ch[state.ch],L=getLog();if(L.phase==='rev')return;
+  timerStop();L.phase='rev';state.view='exp';let any=false;
+  L.a.forEach((a,i)=>{if(a===c.ans){const p=Math.max(500,Math.round(MAXP*(1-(L.t[i]/timer.total)/2)));L.pts[i]=p;addScore(i,p);any=true}else L.pts[i]=0});
+  if(state.ch===0&&!state.done[state.st]){state.done[state.st]=true;state.lastStamp=state.st}
+  any?sfx.good():sfx.end();render();
+}
+function openAnswers(){const L=getLog();if(L.phase!=='ready')return;L.phase='open';timerReset(TIME);timerStart();render()}
+function next(){state.screen='map';timerStop();render();if(state.lastStamp>=0){sfx.stamp();state.lastStamp=-1;save()}}
+const actions={
+  begin(){state.pin=newPin();state.screen='lobby';sfx.tap();setLive(false);connect();render()},
+  resume(){state=Object.assign(fresh(),saved);saved=null;state.lastStamp=-1;
+    if(state.screen==='ch'){const L=getLog();if(L.phase==='open'){L.phase='ready'}timerReset(TIME)}
+    if(state.screen==='final'){state.finalOpen=false;timerReset(FINAL_TIME)}
+    setLive(false);connect();render()},
+  lobby(){if(!state.pin)return;timerStop();state.screen='lobby';render()},
+  tomap(){state.screen='map';render()},
+  release(el){const t=+el.dataset.t;state.cids[t]=null;state.teams[t].name=DEFAULT_NAMES[t];render()},
+  map(){if(state.screen==='start')return;timerStop();state.lastStamp=-1;state.screen='map';render()},
+  station(el){goStation(+el.dataset.i)},
+  final(){state.screen='final';state.finalOpen=false;timerReset(FINAL_TIME);render()},
+  openfinal(){state.finalOpen=true;timerReset(FINAL_TIME);timerStart();render()},
+  closefinal(){state.finalOpen=false;timerStop();render()},
+  podium(){state.finalDone=true;state.finalOpen=false;state.screen='podium';timerStop();render();sfx.fanfare();confetti()},
+  open:openAnswers,
+  ans(el){const L=getLog();if(L.phase!=='open')return;const t=+el.dataset.t,o=+el.dataset.o;if(L.a[t]!==null)return;L.a[t]=o;L.t[t]=elapsed();sfx.tap();render();checkAll()},
+  manual(el){const t=+el.dataset.t;state.manual[t]=state.manual[t]?0:1;render()},
+  reveal,
+  next,
+  extra(){state.ch=1;state.view='sit';state.manual=[0,0,0,0];timerReset(TIME);render()},
+  view(el){state.view=el.dataset.v;render()},
+  bonus(el){const L=getLog(),t=+el.dataset.t;L.bonus[t]=L.bonus[t]?0:1;addScore(t,L.bonus[t]?BONUS:-BONUS);if(L.bonus[t])sfx.good();render()},
+  crit(el){const t=+el.dataset.t,j=+el.dataset.j;state.prop[t][j]=state.prop[t][j]?0:1;addScore(t,state.prop[t][j]?BONUS:-BONUS);if(state.prop[t][j])sfx.good();render()},
+  ideas(){state.ideasShown=!state.ideasShown;render()},
+  ticket(){state.ticketShown=!state.ticketShown;render()},
+  timer(){timerToggle()},
+  reset(){const m=state.muted;state=fresh();state.muted=m;timerStop();if(chan){try{sb.removeChannel(chan)}catch(e){}chan=null}setLive(false);$('live').hidden=true;render()},
+  guide(){const o=$('overlay');o.innerHTML=guideHTML();o.hidden=false;o.querySelector('.close').focus()},
+  closeguide(){$('overlay').hidden=true},
+  mute(){state.muted=!state.muted;renderScores();save()},
+  fs(){try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{})}}catch(e){}}
+};
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');
+  if(!el){if(e.target.id==='overlay')$('overlay').hidden=true;return}
+  const a=actions[el.dataset.act];if(a)a(el);
+});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase();
+  const pin=e.target.closest&&e.target.closest('.pin');
+  if(pin&&(k==='enter'||k===' ')){e.preventDefault();actions[pin.dataset.act](pin);return}
+  if(!$('overlay').hidden){if(k==='escape'||k==='g')$('overlay').hidden=true;return}
+  if(k===' '&&e.target.tagName!=='BUTTON'){
+    if(state.screen==='ch'){e.preventDefault();const L=getLog();if(L.phase==='ready')openAnswers();else if(L.phase==='open')timerToggle();return}
+    if(state.screen==='final'&&state.finalOpen){e.preventDefault();timerToggle();return}
+  }
+  if(k==='g'){actions.guide();return}
+  if(k==='f'){actions.fs();return}
+  if(k==='m'){actions.map();return}
+  if(state.screen==='ch'){const L=getLog();if(k==='r'&&L.phase==='open')reveal();else if(k==='n'&&L.phase==='rev')next()}
+});
+
+loadSaved();render();
+})();
+</script>
+</body>
+</html>
